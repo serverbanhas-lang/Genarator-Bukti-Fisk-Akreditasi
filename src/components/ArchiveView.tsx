@@ -18,16 +18,6 @@ interface ArchiveViewProps {
   onImportState: (imported: AccreditationWorkspaceState) => void;
 }
 
-const CATEGORIES: Array<DocumentCategory | 'Semua'> = [
-  'Semua',
-  'SK',
-  'SOP',
-  'Program Kerja',
-  'Modul/Jurnal',
-  'Berita Acara',
-  'Tabel Rekap',
-];
-
 export function ArchiveView({
   documents,
   profile,
@@ -40,6 +30,23 @@ export function ArchiveView({
   const [selectedKomponen, setSelectedKomponen] = useState<number>(0);
   const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const availableCategories = useMemo(() => {
+    const set = new Set<DocumentCategory>();
+    const relevanKomponen =
+      selectedKomponen === 0
+        ? INSTRUMENT_KOMPONEN
+        : INSTRUMENT_KOMPONEN.filter((k) => k.id === selectedKomponen);
+    for (const komp of relevanKomponen) {
+      for (const opt of komp.jenisDokumenKomponen) {
+        set.add(opt.kategori);
+      }
+    }
+    for (const d of documents) {
+      set.add(d.kategoriDokumen);
+    }
+    return Array.from(set);
+  }, [selectedKomponen, documents]);
 
   const filteredDocs = useMemo(() => {
     return documents.filter((d) => {
@@ -96,7 +103,7 @@ export function ArchiveView({
             Arsip Bukti Fisik &amp; Cadangan Data Akreditasi
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Kelola seluruh dokumen SK, SOP, Program Kerja, Modul/Jurnal, Berita Acara, dan Tabel Rekap yang telah dihasilkan.
+            Kelola seluruh bukti fisik dan dokumen administrasi dari Komponen 1–4 yang telah dihasilkan sesuai kebutuhan tiap butir.
           </p>
         </div>
 
@@ -134,36 +141,43 @@ export function ArchiveView({
       )}
 
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-md">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-2.5 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap ${
-                  selectedCategory === cat
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedKomponen}
+              onChange={(e) => {
+                setSelectedKomponen(Number(e.target.value));
+                setSelectedCategory('Semua');
+              }}
+              className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:border-emerald-700"
+            >
+              <option value={0}>Semua Komponen (1–4)</option>
+              {INSTRUMENT_KOMPONEN.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.kode}: {k.judul}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedCategory}
+              onChange={(e) =>
+                setSelectedCategory(e.target.value as DocumentCategory | 'Semua')
+              }
+              className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:border-emerald-700"
+            >
+              <option value="Semua">Semua Jenis Dokumen</option>
+              {availableCategories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <select
-            value={selectedKomponen}
-            onChange={(e) => setSelectedKomponen(Number(e.target.value))}
-            className="px-3 py-1.5 text-xs font-medium border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:border-emerald-700"
-          >
-            <option value={0}>Semua Komponen (1–4)</option>
-            {INSTRUMENT_KOMPONEN.map((k) => (
-              <option key={k.id} value={k.id}>
-                {k.kode}: {k.judul}
-              </option>
-            ))}
-          </select>
+          <div className="text-xs text-slate-500 font-mono tabular-nums">
+            Menampilkan {filteredDocs.length} dari {documents.length} dokumen
+          </div>
         </div>
 
         {filteredDocs.length === 0 ? (
@@ -171,7 +185,7 @@ export function ArchiveView({
             <FolderOpen className="w-10 h-10 text-slate-300 mx-auto mb-3" />
             <h2 className="text-sm font-bold text-slate-900">Belum Ada Dokumen di Arsip</h2>
             <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Pilih salah satu dari 23 butir pada menu sebelah kiri lalu jalankan Generator Bukti Fisik untuk membuat SK, SOP, Program Kerja, atau Tabel Rekap.
+              Pilih salah satu dari 23 butir pada menu sebelah kiri lalu jalankan Generator Bukti Fisik sesuai jenis dokumen yang dibutuhkan pada komponen tersebut.
             </p>
           </div>
         ) : (

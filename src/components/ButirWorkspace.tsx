@@ -43,14 +43,58 @@ interface ButirWorkspaceProps {
   onOpenCalculator44: () => void;
 }
 
-const DOC_CATEGORIES: DocumentCategory[] = [
-  'SK',
-  'SOP',
-  'Program Kerja',
-  'Modul/Jurnal',
-  'Berita Acara',
-  'Tabel Rekap',
-];
+function getDocCodePrefix(kategori: DocumentCategory, butirId: string, jenjang: string): string {
+  const code = butirId.replace('.', '');
+  switch (kategori) {
+    case 'Modul Ajar / RPP':
+      return `MA-${butirId}/${jenjang}.01/KUR/07/2026`;
+    case 'LKPD / Bahan Ajar':
+      return `LKPD-${butirId}/${jenjang}.01/KUR/07/2026`;
+    case 'Jurnal Guru':
+      return `JRN-${butirId}/${jenjang}.01/KBM/07/2026`;
+    case 'Instrumen & Rubrik':
+      return `INS-${butirId}/${jenjang}.01/EV/07/2026`;
+    case 'SOP':
+      return `SOP-${code}/${jenjang}.01/OT.01/07/2026`;
+    case 'Dokumen Kebijakan':
+      return `KBJ-${code}/${jenjang}.01/OT.00/07/2026`;
+    case 'Dokumen Kurikulum':
+      return `KOM-${code}/${jenjang}.01/PP.00/07/2026`;
+    case 'Dokumen Anggaran':
+      return `RKAM-${code}/${jenjang}.01/KU.01/07/2026`;
+    case 'Inventaris & Sarpras':
+      return `SAR-${code}/${jenjang}.01/PL.01/07/2026`;
+    case 'Naskah MoU':
+      return `MOU-${code}/${jenjang}.01/HM.01/07/2026`;
+    case 'Jurnal & Catatan Layanan':
+      return `LAY-${code}/${jenjang}.01/KS.02/07/2026`;
+    case 'Portofolio & Prestasi':
+      return `POR-${code}/${jenjang}.01/KS.03/07/2026`;
+    case 'Laporan & Rekap Data':
+      return `LAP-${code}/${jenjang}.01/PM.01/07/2026`;
+    case 'Berita Acara':
+      return `BA-${code}/${jenjang}.01/OT.02/07/2026`;
+    case 'Program Kerja':
+      return `PRG-${code}/${jenjang}.01/PP.01/07/2026`;
+    default:
+      return `0${code}/${jenjang}.01/PP.00/07/2026`;
+  }
+}
+
+function getKonteksPlaceholder(komponenId: number): string {
+  switch (komponenId) {
+    case 1:
+      return 'Misal: Mapel IPA/Fiqih Kelas VIII atau XI, materi pokok, metode diferensiasi, pembiasaan akhlak/KSE, atau kondisi belajar murid di kelas...';
+    case 2:
+      return 'Misal: Nama Waka Kurikulum/Sarpras/Bendahara, alokasi dana BOS/Yayasan, mitra Puskesmas/DUDI, atau temuan Rapor Pendidikan & EDM madrasah...';
+    case 3:
+      return 'Misal: Nama koordinator TPPK/BK/UKS/SPAB, jadwal simulasi bencana bersama BPBD, kanal aduan QR/kotak BK, atau mitra Puskesmas setempat...';
+    case 4:
+      return 'Misal: Skor capaian literasi/numerasi ANBK & AM 2 tahun terakhir, jumlah peserta didik per rombel, program tahfidz/KIR, atau ajang prestasi unggulan...';
+    default:
+      return 'Tuliskan program khas, nama pejabat/guru terkait, atau kondisi nyata madrasah...';
+  }
+}
 
 export function ButirWorkspace({
   butir,
@@ -71,23 +115,32 @@ export function ButirWorkspace({
   onOpenCalculator44,
 }: ButirWorkspaceProps) {
   const defaultPreset = butir.dokumenDisarankan[0];
-  const [kategori, setKategori] = useState<DocumentCategory>(defaultPreset?.kategori ?? 'SK');
+  const initialCat = defaultPreset?.kategori ?? butir.kategoriTersedia[0] ?? 'SK';
+  const [kategori, setKategori] = useState<DocumentCategory>(initialCat);
   const [topikDokumen, setTopikDokumen] = useState<string>(defaultPreset?.judul ?? '');
   const [nomorSuratAwal, setNomorSuratAwal] = useState<string>(
-    `0${butir.id.replace('.', '')}/${profile.jenjang}.01/PP.00/07/2026`
+    getDocCodePrefix(initialCat, butir.id, profile.jenjang)
   );
   const [tanggalDokumen, setTanggalDokumen] = useState<string>('14 Juli 2026');
   const [konteksTambahan, setKonteksTambahan] = useState<string>('');
+  const [showAllKomponenCats, setShowAllKomponenCats] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const preset = butir.dokumenDisarankan[0];
-    setKategori(preset?.kategori ?? 'SK');
+    const nextCat = preset?.kategori ?? butir.kategoriTersedia[0] ?? 'SK';
+    setKategori(nextCat);
     setTopikDokumen(preset?.judul ?? `${butir.judul} (${butir.kode})`);
-    setNomorSuratAwal(`0${butir.id.replace('.', '')}/${profile.jenjang}.01/PP.00/07/2026`);
+    setNomorSuratAwal(getDocCodePrefix(nextCat, butir.id, profile.jenjang));
+    setShowAllKomponenCats(false);
     setErrorMsg(null);
-  }, [butir.id, butir.judul, butir.kode, butir.dokumenDisarankan, profile.jenjang]);
+  }, [butir.id, butir.judul, butir.kode, butir.dokumenDisarankan, butir.kategoriTersedia, profile.jenjang]);
+
+  const handleSelectKategori = (nextCat: DocumentCategory) => {
+    setKategori(nextCat);
+    setNomorSuratAwal(getDocCodePrefix(nextCat, butir.id, profile.jenjang));
+  };
 
   const score = computeButirScore(butir, butirAssessments, butir44Data);
   const currentIndex = INSTRUMENT_BUTIR.findIndex((b) => b.id === butir.id);
@@ -396,167 +449,226 @@ export function ButirWorkspace({
 
       {/* TAB 2: GENERATOR BUKTI FISIK & SISPENA */}
       {activeTab === 'generator' && (
-        <section className="no-print grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 space-y-4">
-            <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <h2 className="text-sm font-bold text-slate-900">
-                Rekomendasi Bukti Fisik Prioritas Asesor
-              </h2>
-              <p className="text-xs text-slate-500 mt-1 mb-3">
-                Klik salah satu templat di bawah untuk mengisi topik dan kategori dokumen secara otomatis.
+        <section className="no-print space-y-5">
+          {/* Component-specific Evidence Focus Banner */}
+          <div className="bg-emerald-950 text-white rounded-lg p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">
+                Menu Generator Khusus {komponen.kode} · {komponen.judul}
+              </div>
+              <p className="text-xs sm:text-sm text-emerald-50/95 leading-relaxed max-w-4xl">
+                {komponen.fokusBuktiFisik}
               </p>
-
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-md">
-                {butir.dokumenDisarankan.map((preset, idx) => {
-                  const isSelected = topikDokumen === preset.judul && kategori === preset.kategori;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        setKategori(preset.kategori);
-                        setTopikDokumen(preset.judul);
-                      }}
-                      className={`w-full text-left p-3.5 transition-colors ${
-                        isSelected ? 'bg-emerald-50' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="text-[11px] font-semibold text-emerald-800">
-                        {preset.kategori}
-                      </div>
-                      <div className="text-xs font-bold text-slate-900 mt-0.5">{preset.judul}</div>
-                      <div className="text-xs text-slate-500 mt-1 leading-snug">
-                        {preset.deskripsiSingkat}
-                      </div>
-                    </button>
-                  );
-                })}
+            </div>
+            <div className="text-left sm:text-right shrink-0">
+              <div className="text-[11px] text-emerald-300">Jenis Bukti {butir.kode}</div>
+              <div className="font-mono text-sm font-bold text-white tabular-nums">
+                {butir.kategoriTersedia.length} Jenis Utama
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-6">
-            <h2 className="text-base font-bold text-slate-900">
-              Konfigurasi Generator Dokumen &amp; Narasi Sispena
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5 mb-5">
-              Menghasilkan naskah administrasi siap cetak berkop {profile.namaMadrasah} beserta narasi isian Sispena 2026.
-            </p>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 space-y-4">
+              <div className="bg-white border border-slate-200 rounded-lg p-5">
+                <h2 className="text-sm font-bold text-slate-900">
+                  Menu Bukti Fisik Prioritas ({butir.kode})
+                </h2>
+                <p className="text-xs text-slate-500 mt-1 mb-3">
+                  Disesuaikan khusus dengan kebutuhan {komponen.kode} dan item kriteria {butir.kode}. Klik templat untuk mengisi otomatis.
+                </p>
 
-            {errorMsg && (
-              <div className="mb-4 p-3.5 bg-red-50 border border-red-200 rounded-md flex items-start gap-2.5 text-xs text-red-800">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div className="divide-y divide-slate-100 border border-slate-200 rounded-md">
+                  {butir.dokumenDisarankan.map((preset, idx) => {
+                    const isSelected =
+                      topikDokumen === preset.judul && kategori === preset.kategori;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          handleSelectKategori(preset.kategori);
+                          setTopikDokumen(preset.judul);
+                        }}
+                        className={`w-full text-left p-3.5 transition-colors ${
+                          isSelected ? 'bg-emerald-50' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-emerald-800">
+                            {preset.kategori}
+                          </span>
+                          {preset.kriteriaTerkait && preset.kriteriaTerkait.length > 0 && (
+                            <span className="font-mono text-[10px] text-slate-500 tabular-nums">
+                              Item {preset.kriteriaTerkait.join(', ')}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs font-bold text-slate-900 mt-0.5">{preset.judul}</div>
+                        <div className="text-xs text-slate-500 mt-1 leading-snug">
+                          {preset.deskripsiSingkat}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-6">
+              <h2 className="text-base font-bold text-slate-900">
+                Konfigurasi Generator Dokumen &amp; Narasi Sispena
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5 mb-5">
+                Menghasilkan naskah administrasi siap cetak berkop {profile.namaMadrasah} beserta narasi isian Sispena 2026.
+              </p>
+
+              {errorMsg && (
+                <div className="mb-4 p-3.5 bg-red-50 border border-red-200 rounded-md flex items-start gap-2.5 text-xs text-red-800">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">Gagal membuat dokumen: </span>
+                    {errorMsg}
+                  </div>
+                </div>
+              )}
+
+              <form onSubmit={handleGenerate} className="space-y-4">
                 <div>
-                  <span className="font-bold">Gagal membuat dokumen: </span>
-                  {errorMsg}
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Jenis Dokumen Administrasi ({butir.kode})
+                    </label>
+                    {komponen.jenisDokumenKomponen.length > butir.kategoriTersedia.length && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAllKomponenCats((v) => !v)}
+                        className="text-[11px] font-medium text-emerald-800 hover:underline"
+                      >
+                        {showAllKomponenCats
+                          ? `Tampilkan khusus ${butir.kode} (${butir.kategoriTersedia.length})`
+                          : `Lihat semua jenis di ${komponen.kode} (${komponen.jenisDokumenKomponen.length})`}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(showAllKomponenCats
+                      ? komponen.jenisDokumenKomponen.map((c) => c.kategori)
+                      : butir.kategoriTersedia
+                    ).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => handleSelectKategori(cat)}
+                        className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                          kategori === cat
+                            ? 'bg-emerald-700 text-white border-emerald-700'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(() => {
+                    const roleInfo = komponen.jenisDokumenKomponen.find(
+                      (c) => c.kategori === kategori
+                    );
+                    return roleInfo ? (
+                      <p className="mt-1.5 text-[11px] text-slate-500">
+                        <span className="font-semibold text-slate-700">Peran di {komponen.kode}:</span>{' '}
+                        {roleInfo.ringkasanPeran}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
-              </div>
-            )}
 
-            <form onSubmit={handleGenerate} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Jenis Dokumen Administrasi
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {DOC_CATEGORIES.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setKategori(cat)}
-                      className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
-                        kategori === cat
-                          ? 'bg-emerald-700 text-white border-emerald-700'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Judul / Topik Dokumen
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={topikDokumen}
-                  onChange={(e) => setTopikDokumen(e.target.value)}
-                  placeholder="Contoh: SK Tim TPPK Madrasah atau SOP Evakuasi Bencana"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-emerald-700"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Nomor Surat / Kode Dokumen
+                    Judul / Topik Dokumen
                   </label>
                   <input
                     type="text"
-                    value={nomorSuratAwal}
-                    onChange={(e) => setNomorSuratAwal(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Tanggal Penetapan Dokumen
-                  </label>
-                  <input
-                    type="text"
-                    value={tanggalDokumen}
-                    onChange={(e) => setTanggalDokumen(e.target.value)}
+                    required
+                    value={topikDokumen}
+                    onChange={(e) => setTopikDokumen(e.target.value)}
+                    placeholder={`Contoh: ${butir.dokumenDisarankan[0]?.judul ?? butir.judul}`}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-emerald-700"
                   />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Konteks Nyata &amp; Nama Program Khas Madrasah (Opsional)
-                </label>
-                <textarea
-                  rows={4}
-                  value={konteksTambahan}
-                  onChange={(e) => setKonteksTambahan(e.target.value)}
-                  placeholder="Misal: Program Tahfidz Pagi, Riset Karya Ilmiah Remaja (KIR), kerja sama Puskesmas Sukamakmur, nama Waka Kurikulum/Kesiswaan/Guru BK, atau temuan nyata madrasah..."
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-emerald-700"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      {komponen.id === 1
+                        ? 'Kode Perangkat / Nomor Dokumen'
+                        : 'Nomor Surat / Kode Dokumen'}
+                    </label>
+                    <input
+                      type="text"
+                      value={nomorSuratAwal}
+                      onChange={(e) => setNomorSuratAwal(e.target.value)}
+                      className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-md focus:outline-none focus:border-emerald-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Tanggal Penetapan / Penyusunan
+                    </label>
+                    <input
+                      type="text"
+                      value={tanggalDokumen}
+                      onChange={(e) => setTanggalDokumen(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-emerald-700"
+                    />
+                  </div>
+                </div>
 
-              <div className="pt-2 flex items-center justify-end gap-3">
-                <button
-                  type="submit"
-                  disabled={isGenerating}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 disabled:opacity-60 transition-colors whitespace-nowrap"
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Menyusun Dokumen &amp; Narasi...</span>
-                    </>
-                  ) : (
-                    <>
-                      <FilePlus2 className="w-4 h-4" />
-                      <span>Hasilkan Dokumen &amp; Narasi Sispena</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Konteks Nyata &amp; Detail Khas Madrasah (Opsional)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={konteksTambahan}
+                    onChange={(e) => setKonteksTambahan(e.target.value)}
+                    placeholder={getKonteksPlaceholder(komponen.id)}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:border-emerald-700"
+                  />
+                </div>
 
-            {isGenerating && (
-              <div className="mt-6 pt-5 border-t border-slate-100 space-y-2.5 animate-pulse">
-                <div className="h-3.5 bg-slate-200 rounded w-1/3" />
-                <div className="h-3 bg-slate-100 rounded w-full" />
-                <div className="h-3 bg-slate-100 rounded w-5/6" />
-                <div className="h-3 bg-slate-100 rounded w-4/6" />
-              </div>
-            )}
+                <div className="pt-2 flex items-center justify-end gap-3">
+                  <button
+                    type="submit"
+                    disabled={isGenerating}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 disabled:opacity-60 transition-colors whitespace-nowrap"
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Menyusun Dokumen &amp; Narasi...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FilePlus2 className="w-4 h-4" />
+                        <span>Hasilkan Dokumen &amp; Narasi Sispena</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+
+              {isGenerating && (
+                <div className="mt-6 pt-5 border-t border-slate-100 space-y-2.5 animate-pulse">
+                  <div className="h-3.5 bg-slate-200 rounded w-1/3" />
+                  <div className="h-3 bg-slate-100 rounded w-full" />
+                  <div className="h-3 bg-slate-100 rounded w-5/6" />
+                  <div className="h-3 bg-slate-100 rounded w-4/6" />
+                </div>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -570,8 +682,8 @@ export function ButirWorkspace({
               <h2 className="text-sm font-bold text-slate-900">
                 Belum Ada Dokumen Bukti Fisik untuk {butir.kode}
               </h2>
-              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                Buat dokumen SK, SOP, Program Kerja, Modul/Jurnal, Berita Acara, atau Tabel Rekap sekaligus dengan narasi isian Sispena 2026.
+              <p className="text-xs text-slate-500 mt-1 max-w-lg mx-auto">
+                Buat dokumen {butir.kategoriTersedia.join(', ')} yang dibutuhkan pada {butir.kode} sekaligus dengan narasi isian Sispena 2026.
               </p>
               <button
                 type="button"

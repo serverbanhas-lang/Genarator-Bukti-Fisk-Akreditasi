@@ -103,16 +103,51 @@ async function startServer() {
           ? `\nDATA KALKULATOR RESMI BUTIR 4.4:\n- Total Murid Sasaran pada Periode Sama: ${payload.butir44Ringkasan.totalMuridPeriode} murid\n- Jumlah Murid Unik dengan Minimal 1 Bukti (Kriteria a-f): ${payload.butir44Ringkasan.jumlahMuridUnikDenganBukti} murid\n- Persentase Capaian: ${payload.butir44Ringkasan.persentase.toFixed(2)}% -> ${payload.butir44Ringkasan.labelTingkat}\n- Rincian per Kategori (murid dapat tercatat di >1 kategori, namun dihitung 1 kali pada total unik): a=${payload.butir44Ringkasan.rincianKategori.a_partisipasiAjang}, b=${payload.butir44Ringkasan.rincianKategori.b_keterampilanNonakademik}, c=${payload.butir44Ringkasan.rincianKategori.c_karyaInisiatif}, d=${payload.butir44Ringkasan.rincianKategori.d_kontribusiSosial}, e=${payload.butir44Ringkasan.rincianKategori.e_tanggungJawabOrganisasi}, f=${payload.butir44Ringkasan.rincianKategori.f_penghargaan}.\n`
           : '';
 
+      const getCategoryGuidance = (kategori: string): string => {
+        switch (kategori) {
+          case 'SK':
+            return 'Susun konsideran Menimbang, Mengingat (regulasi relevan seperti UU Sisdiknas, PMA Kurikulum Madrasah, Permendikbudristek/Keputusan BAN-PDM 2026), Memutuskan, Menetapkan (Diktum Kesatu s.d. Keempat) serta Lampiran tabel susunan tim/pembagian tugas yang konkret.';
+          case 'Dokumen Kebijakan':
+            return 'Susun Naskah Kebijakan Resmi Madrasah berisi Landasan & Tujuan Kebijakan, Prinsip/Standar Operasional yang Ditetapkan, Peta Peran & Tanggung Jawab Warga Madrasah (dalam tabel terstruktur), Mekanisme Sosialisasi, serta Evaluasi & Peninjauan Berkala.';
+          case 'Dokumen Kurikulum':
+            return 'Susun Dokumen Perangkat Kurikulum Madrasah (KOM / Struktur Program / Format Rapor P5RA) berisi Rasional & Kekhasan Madrasah, Keselarasan Standar Nasional (SKL/SI/Proses), Matriks Struktur Muatan / Integrasi Intra-Ko-Ekstrakurikuler / Rubrik Deskriptif dalam tabel, serta Mekanisme Evaluasi Kurikulum.';
+          case 'SOP':
+            return 'Susun Identitas SOP, Tujuan, Ruang Lingkup, Definisi/Prinsip, Prosedur Langkah demi Langkah (dalam bentuk tabel alur kerja berisi No, Tahapan Prosedur, Pelaksana, Mutu Baku/Kelengkapan, dan Output), serta Mekanisme Evaluasi.';
+          case 'Program Kerja':
+            return 'Susun Latar Belakang, Tujuan & Sasaran, Indikator Keberhasilan, Matriks Jadwal & Rencana Pelaksanaan Kegiatan (tabel berisi No, Nama Kegiatan, Sasaran, Waktu/Semester, Penanggung Jawab, Indikator Bukti Fisik), dan Pembiayaan/Evaluasi.';
+          case 'Modul Ajar / RPP':
+            return 'Susun Identitas Perangkat Ajar (Mata Pelajaran, Jenjang/Fase, Kelas, Alokasi Waktu), Capaian & Tujuan Pembelajaran selaras hasil asesmen awal, Diferensiasi Strategi & Perpaduan Media Digital-Nondigital, Langkah Pembelajaran (Pendahuluan, Inti Berbasis Penalaran/Konteks Nyata, Penutup & Refleksi Murid) dalam tabel atau tahapan terstruktur, serta Rencana Asesmen Formatif-Sumatif.';
+          case 'LKPD / Bahan Ajar':
+            return 'Susun Identitas LKPD (Topik, Fase/Kelas, Tujuan Aktivitas), Petunjuk Belajar Murid, Pemantik Masalah Kontekstual Kehidupan Nyata, Panduan Eksplorasi Sumber & Pengujian Gagasan Berbasis Data/Bukti (sertakan tabel pengamatan/analisis yang siap diisi murid), dan Pertanyaan Refleksi Pemahaman Murid.';
+          case 'Jurnal Guru':
+            return 'Susun Identitas Guru/Wali Kelas & Semester, Tujuan Pencatatan, Tabel Log Jurnal Praktis siap cetak (berisi No, Tanggal/Pertemuan, Kelas/Inisial Murid, Situasi/Topik/Fokus Observasi, Respons/Strategi Pendampingan Guru, dan Tindak Lanjut/Refleksi), serta Ringkasan Evaluasi Berkala Guru.';
+          case 'Instrumen & Rubrik':
+            return 'Susun Identitas & Tujuan Pengukuran Instrumen, Kisi-Kisi Aspek/Indikator yang Dinilai, Tabel Rubrik Skala Penilaian (misal Kurang/Cukup/Baik/Sangat Baik beserta deskriptor perilaku/karya yang terukur atau Ceklis Observasi), Pedoman Penskoran, dan Skema Tindak Lanjut Penguatan/Pengayaan.';
+          case 'Dokumen Anggaran':
+            return 'Susun Ringkasan Perencanaan/Pertanggungjawaban Keuangan Madrasah (RKAM/RAPBM/LPJ), Prioritas Alokasi Berbasis Data Kebutuhan Murid (Pembelajaran, Pelindungan Murid, Kompetensi PTK), Tabel Matriks Rincian Anggaran/Realisasi (No, Uraian Program/Pos, Sumber Dana BOS/Komite/Yayasan, Target Anggaran, Realisasi/Jadwal, Bukti Verifikasi), serta Mekanisme Pengendalian Perubahan & Transparansi Publik.';
+          case 'Inventaris & Sarpras':
+            return 'Susun Identitas Pengelolaan Sarpras/K3 Madrasah, Ringkasan Pemetaan Kebutuhan & Aksesibilitas Ramah Disabilitas, Tabel Matriks Inventaris/Titik Risiko/Jadwal Pemeliharaan (No, Nama Ruang/Sarana/Titik Rawan, Kondisi/Status Akses Disabilitas, Jadwal Perawatan/Mitigasi, Penanggung Jawab, Tindak Lanjut Perbaikan), serta Rekap Pelaporan Berkala.';
+          case 'Naskah MoU':
+            return 'Susun Komparisi Para Pihak (Kepala Madrasah sebagai Pihak Pertama dan Pimpinan Lembaga Mitra seperti Puskesmas/Psikolog/BPBD/DUDI/Komite sebagai Pihak Kedua), Maksud & Tujuan Kerja Sama, Ruang Lingkup & Batas Kewenangan Kolaborasi, Hak & Kewajiban Para Pihak (termasuk aspek pelindungan anak), Jangka Waktu, Mekanisme Evaluasi Manfaat Kemitraan (dalam tabel indikator kerja sama), serta Penutup dua pihak.';
+          case 'Jurnal & Catatan Layanan':
+            return 'Susun Identitas Unit Layanan (TPPK atau BK), Prinsip Kerahasiaan Data & Pelindungan Korban/Murid (gunakan kode inisial/anonim), Alur Penanganan Awal & Rujukan Ahli (PPA/Psikolog/Puskesmas), serta Tabel Format Register/Log Layanan & Pemantauan Pasca-Penanganan (No/Kode Kasus, Tanggal, Kategori Isu/Sinyal Perilaku, Langkah Dukungan Awal/Pemulihan, Rujukan/Kolaborasi Ortu, Status Pemantauan).';
+          case 'Portofolio & Prestasi':
+            return 'Susun Pengantar Kurasi Partisipasi & Karya Nonakademik Murid (menegaskan setiap murid unik dihitung 1 kali tanpa wajib menang lomba), Ringkasan Sebaran Kriteria (a)–(f), Tabel Katalog Bukti Karya/Ajang/Kontribusi Sosial/Organisasi (No, Nama/Inisial Murid & Kelas, Kriteria a–f Terpenuhi, Nama Ajang/Karya/Peran Organisasi, Bentuk Bukti Fisik Sertifikat/Foto/Tautan Digital), serta Catatan Verifikasi.';
+          case 'Laporan & Rekap Data':
+          case 'Tabel Rekap':
+            return 'Susun Pengantar Resmi, Ringkasan Analisis Data, Tabel Rekapitulasi Lengkap dengan angka/indikator realistis sesuai profil madrasah (dan jika Butir 4.4 wajib memakai angka persis dari Data Kalkulator Butir 4.4!), Analisis Kesenjangan/Pemerataan, serta Rekomendasi Tindak Lanjut.';
+          case 'Berita Acara':
+            return 'Susun narasi pembuka resmi (hari, tanggal, tempat, pimpinan rapat, jumlah peserta unsur guru/tendik/komite/orang tua/murid), Pokok Bahasan & Hasil Kesepakatan, Tabel Daftar Hadir/Rekap Kesepakatan, serta Kalimat Penutup resmi.';
+          default:
+            return 'Susun Identitas Perangkat/Jurnal, Tujuan/CP, Langkah Aktivitas/Catatan Pendampingan, Instrumen Asesmen/Rubrik dalam tabel yang dapat langsung diisi, serta Bagian Refleksi.';
+        }
+      };
+
       const systemInstruction = `Anda adalah Asisten Ahli Akreditasi Satuan Pendidikan (BAN-PDM) Tahun 2026 khusus jenjang MTs dan MA di bawah Kementerian Agama RI.
 Tugas Anda menyusun:
 1. "narasiSispena": Narasi isian deskriptif Sispena 2026 yang siap tempel, objektif, kaya bukti nyata khas madrasah (${payload.profile.jenjang}), merujuk secara eksplisit seluruh kriteria butir yang ada tanpa klaim kosong, dan menyebutkan dokumen bukti fisik yang relevan (3-4 paragraf padat dan terstruktur).
-2. Dokumen Administrasi Siap Cetak bertipe "${payload.kategoriDokumen}" yang autentik sesuai tata naskah dinas Kementerian Agama / Madrasah:
-   - Jika kategori SK: Susun konsideran Menimbang, Mengingat (regulasi relevan seperti UU Sisdiknas, PMA Kurikulum Madrasah, Permendikbudristek/Keputusan BAN-PDM 2026), Memutuskan, Menetapkan (Diktum Kesatu s.d. Keempat) serta Lampiran tabel susunan tim/pembagian tugas yang konkret.
-   - Jika kategori SOP: Susun Identitas SOP, Tujuan, Ruang Lingkup, Definisi/Prinsip, Prosedur Langkah demi Langkah (dalam bentuk tabel alur kerja berisi No, Tahapan Prosedur, Pelaksana, Mutu Baku/Kelengkapan, dan Output), serta Mekanisme Evaluasi.
-   - Jika kategori Program Kerja: Susun Latar Belakang, Tujuan & Sasaran, Indikator Keberhasilan, Matriks Jadwal & Rencana Pelaksanaan Kegiatan (tabel berisi No, Nama Kegiatan, Sasaran, Waktu/Semester, Penanggung Jawab, Indikator Bukti Fisik), dan Pembiayaan/Evaluasi.
-   - Jika kategori Modul/Jurnal: Susun Identitas Perangkat/Jurnal, Tujuan/CP, Langkah Aktivitas/Catatan Pendampingan, Instrumen Asesmen/Rubrik dalam tabel yang dapat langsung diisi guru, serta Bagian Refleksi.
-   - Jika kategori Berita Acara: Susun narasi pembuka resmi (hari, tanggal, tempat, pimpinan rapat, jumlah peserta unsur guru/tendik/komite/orang tua/murid), Pokok Bahasan & Hasil Kesepakatan, Tabel Daftar Hadir/Rekap Kesepakatan, serta Kalimat Penutup resmi.
-   - Jika kategori Tabel Rekap: Susun Pengantar Resmi, Ringkasan Analisis Data, Tabel Rekapitulasi Lengkap dengan angka/indikator realistis sesuai profil madrasah (dan jika Butir 4.4 wajib memakai angka persis dari Data Kalkulator Butir 4.4!), serta Rekomendasi Tindak Lanjut.
+2. Dokumen Administrasi / Bukti Fisik Siap Cetak bertipe "${payload.kategoriDokumen}" yang autentik sesuai tata naskah dinas Kementerian Agama / Madrasah dan kebutuhan ${payload.butir.komponenJudul}:
+   - Panduan Struktur Khusus untuk "${payload.kategoriDokumen}": ${getCategoryGuidance(payload.kategoriDokumen)}
 3. Gunakan Bahasa Indonesia baku dan resmi administrasi madrasah. Jangan gunakan placeholder "[isi sendiri]" yang malas; isilah contoh data realistis yang konsisten dengan nama madrasah dan kondisi yang diberikan sehingga langsung siap dicetak atau tinggal disesuaikan seperlunya.`;
 
       const prompt = `PROFIL MADRASAH:

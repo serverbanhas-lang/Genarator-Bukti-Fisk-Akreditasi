@@ -29,16 +29,30 @@ export interface CriterionAssessment {
 
 export type DocumentCategory =
   | 'SK'
+  | 'Dokumen Kebijakan'
+  | 'Dokumen Kurikulum'
   | 'SOP'
   | 'Program Kerja'
-  | 'Modul/Jurnal'
+  | 'Modul Ajar / RPP'
+  | 'LKPD / Bahan Ajar'
+  | 'Jurnal Guru'
+  | 'Instrumen & Rubrik'
+  | 'Dokumen Anggaran'
+  | 'Inventaris & Sarpras'
+  | 'Naskah MoU'
+  | 'Jurnal & Catatan Layanan'
+  | 'Portofolio & Prestasi'
+  | 'Laporan & Rekap Data'
   | 'Berita Acara'
+  // Legacy compatibility for previously saved localStorage documents
+  | 'Modul/Jurnal'
   | 'Tabel Rekap';
 
 export interface ButirPresetDocument {
   kategori: DocumentCategory;
   judul: string;
   deskripsiSingkat: string;
+  kriteriaTerkait?: string[];
 }
 
 export interface InstrumentCriterion {
@@ -54,8 +68,14 @@ export interface InstrumentButir {
   judul: string;
   ringkasan: string;
   kriteria: InstrumentCriterion[];
+  kategoriTersedia: DocumentCategory[];
   dokumenDisarankan: ButirPresetDocument[];
   catatanKhusus?: string;
+}
+
+export interface KomponenDocumentOption {
+  kategori: DocumentCategory;
+  ringkasanPeran: string;
 }
 
 export interface InstrumentKomponen {
@@ -63,6 +83,8 @@ export interface InstrumentKomponen {
   kode: string;
   judul: string;
   deskripsi: string;
+  fokusBuktiFisik: string;
+  jenisDokumenKomponen: KomponenDocumentOption[];
 }
 
 export interface GeneratedDocumentSection {
