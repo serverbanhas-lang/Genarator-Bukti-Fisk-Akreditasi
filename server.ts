@@ -69,15 +69,14 @@ interface GenerateEvidenceRequest {
   };
 }
 
-async function startServer() {
-  const app = express();
-  app.use(express.json({ limit: '2mb' }));
+const app = express();
+app.use(express.json({ limit: '2mb' }));
 
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true });
-  });
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.json({ ok: true });
+});
 
-  app.post('/api/generate-evidence', async (req: Request, res: Response) => {
+app.post('/api/generate-evidence', async (req: Request, res: Response) => {
     try {
       const payload = req.body as GenerateEvidenceRequest;
       if (!payload?.profile?.namaMadrasah || !payload?.butir?.id || !payload?.kategoriDokumen) {
@@ -294,8 +293,9 @@ PERMINTAAN DOKUMEN:
         error: `Gagal menghasilkan dokumen bukti fisik: ${message}`,
       });
     }
-  });
+});
 
+async function startLocalServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -316,7 +316,18 @@ PERMINTAAN DOKUMEN:
   });
 }
 
-startServer().catch((err) => {
-  console.error('Fatal server startup error:', err);
-  process.exit(1);
-});
+const isVercel = Boolean(process.env.VERCEL);
+const isMainModule =
+  typeof process !== 'undefined' &&
+  Array.isArray(process.argv) &&
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(__filename);
+
+if (!isVercel && isMainModule) {
+  startLocalServer().catch((err) => {
+    console.error('Fatal server startup error:', err);
+    process.exit(1);
+  });
+}
+
+export default app;
