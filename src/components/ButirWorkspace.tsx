@@ -196,9 +196,26 @@ export function ButirWorkspace({
         }),
       });
 
-      const data = await res.json();
+      const rawResponse = await res.text();
+      let data: Partial<GeneratedEvidencePackage> & { error?: string } = {};
+      if (rawResponse) {
+        try {
+          data = JSON.parse(rawResponse) as Partial<GeneratedEvidencePackage> & {
+            error?: string;
+          };
+        } catch {
+          throw new Error(
+            res.ok
+              ? 'Server mengembalikan format respons yang tidak valid (bukan JSON).'
+              : `Server mengembalikan respons non-JSON (HTTP ${res.status}): ${rawResponse.slice(0, 140)}`
+          );
+        }
+      }
+
       if (!res.ok) {
-        throw new Error(data?.error || 'Terjadi kesalahan saat membuat dokumen.');
+        throw new Error(
+          data.error || `Terjadi kesalahan saat membuat dokumen (HTTP ${res.status}).`
+        );
       }
 
       const newDoc: GeneratedEvidencePackage = {

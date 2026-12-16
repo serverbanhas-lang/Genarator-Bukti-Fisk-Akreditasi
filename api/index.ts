@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express, { Request, Response } from 'express';
+import express, { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 
 function getGeminiClient(): GoogleGenAI {
@@ -103,6 +103,24 @@ function getCategoryGuidance(kategori: string): string {
 }
 
 const app = express();
+
+// Pulihkan req.url apabila Vercel meneruskan rewrite /api/(.*) ke /api/index.ts?__path=$1
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  const rawUrl = req.url || '/';
+  const qIndex = rawUrl.indexOf('?');
+  if (qIndex !== -1) {
+    const params = new URLSearchParams(rawUrl.slice(qIndex + 1));
+    const forwardedPath = params.get('__path');
+    if (forwardedPath !== null) {
+      params.delete('__path');
+      const remainingQuery = params.toString();
+      const cleanPath = forwardedPath.replace(/^\/+/, '');
+      req.url = `/api/${cleanPath}${remainingQuery ? `?${remainingQuery}` : ''}`;
+    }
+  }
+  next();
+});
+
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/api/health', (_req: Request, res: Response) => {
@@ -270,8 +288,29 @@ PERMINTAAN DOKUMEN:
       },
     });
 
-    const rawText = (response.text ?? '{}').trim();
-    const parsed = JSON.parse(rawText);
+    const rawText = (response.text ?? '').trim();
+    if (!rawText) {
+      res.status(502).json({
+        error: 'Layanan AI mengembalikan respons kosong. Silakan coba beberapa saat lagi.',
+      });
+      return;
+    }
+
+    const cleanedJson = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(cleanedJson) as Record<string, unknown>;
+    } catch {
+      res.status(502).json({
+        error: 'Format respons AI tidak valid (bukan JSON). Silakan ulangi pembuatan dokumen.',
+      });
+      return;
+    }
 
     res.json({
       ...parsed,
@@ -286,6 +325,28 @@ PERMINTAAN DOKUMEN:
       error: `Gagal menghasilkan dokumen bukti fisik: ${message}`,
     });
   }
+});
+
+// Fallback JSON 404 khusus endpoint /api/* agar tidak pernah mengembalikan HTML
+app.use('/api', (req: Request, res: Response) => {
+  res.status(404).json({
+    error: `Endpoint API tidak ditemukan: ${req.method} ${req.originalUrl || req.url}`,
+  });
+});
+
+// Penanganan error terpusat khusus /api/* agar selalu mengembalikan JSON valid
+app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  console.error('API middleware error:', err);
+  const status =
+    typeof err === 'object' &&
+    err !== null &&
+    'status' in err &&
+    typeof (err as { status: unknown }).status === 'number'
+      ? (err as { status: number }).status
+      : 500;
+  const message =
+    err instanceof Error ? err.message : 'Terjadi kesalahan internal pada server API.';
+  res.status(status).json({ error: message });
 });
 
 export default app;
