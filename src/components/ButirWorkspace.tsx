@@ -237,15 +237,54 @@ export function ButirWorkspace({
 
     try {
       // Bersihkan markdown code blocks jika pengguna menyalin ```json ... ```
-      const cleaned = raw
+      let cleaned = raw
         .replace(/^```json\s*/i, '')
         .replace(/^```\s*/i, '')
         .replace(/\s*```$/i, '')
         .trim();
 
-      const parsed = JSON.parse(cleaned) as Partial<GeneratedEvidencePackage>;
-      if (!parsed.judulDokumen || !parsed.bagianDokumen || !parsed.narasiSispena) {
-        throw new Error('Struktur JSON tidak lengkap. Pastikan mencakup judulDokumen, bagianDokumen, dan narasiSispena.');
+      // Jika teks JSON dikelilingi teks lain, coba ambil substring dari kurung kurawal pertama ke terakhir
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+        cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+      }
+
+      const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+
+      // Map flexible keys from external LLMs if necessary
+      const judul =
+        (parsed.judulDokumen as string) ||
+        (parsed.judul as string) ||
+        (parsed.namaDokumen as string) ||
+        topikDokumen;
+
+      const narasi =
+        (parsed.narasiSispena as string) ||
+        (parsed.narasi as string) ||
+        (parsed.deskripsiSispena as string) ||
+        (parsed.sispena as string) ||
+        '';
+
+      let bagian =
+        (parsed.bagianDokumen as GeneratedEvidencePackage['bagianDokumen']) ||
+        (parsed.bagian as GeneratedEvidencePackage['bagianDokumen']) ||
+        (parsed.daftarBagian as GeneratedEvidencePackage['bagianDokumen']) ||
+        [];
+
+      // Jika LLM mengembalikan isi dalam bentuk teks paragraf biasa atau string, ubah ke format section
+      if (!Array.isArray(bagian) || bagian.length === 0) {
+        const fallbackText =
+          (parsed.isi as string) ||
+          (parsed.konten as string) ||
+          (typeof parsed.dokumen === 'string' ? parsed.dokumen : '') ||
+          cleaned;
+        bagian = [
+          {
+            judulBagian: 'ISI DOKUMEN',
+            isiParagraf: [fallbackText],
+          },
+        ];
       }
 
       const newDoc: GeneratedEvidencePackage = {
@@ -253,17 +292,28 @@ export function ButirWorkspace({
         butirId: butir.id,
         createdAt: new Date().toISOString(),
         kategoriDokumen: kategori,
-        judulDokumen: parsed.judulDokumen || topikDokumen,
-        nomorSurat: parsed.nomorSurat || nomorSuratAwal,
-        tanggalDokumen: parsed.tanggalDokumen || tanggalDokumen,
-        narasiSispena: parsed.narasiSispena || '',
-        pembukaDokumen: parsed.pembukaDokumen || '',
-        bagianDokumen: Array.isArray(parsed.bagianDokumen) ? parsed.bagianDokumen : [],
-        penutupDokumen: parsed.penutupDokumen || '',
+        judulDokumen: judul,
+        nomorSurat: (parsed.nomorSurat as string) || (parsed.nomor as string) || nomorSuratAwal,
+        tanggalDokumen: (parsed.tanggalDokumen as string) || (parsed.tanggal as string) || tanggalDokumen,
+        narasiSispena: narasi || `Narasi isian Sispena 2026 untuk ${butir.kode} ${butir.judul}.`,
+        pembukaDokumen:
+          (parsed.pembukaDokumen as string) ||
+          (parsed.pembuka as string) ||
+          `Berdasarkan hasil evaluasi dan pemenuhan kriteria ${butir.kode} pada ${profile.namaMadrasah}, disusun dokumen ini sebagai bukti fisik pendukung akreditasi tahun 2026.`,
+        bagianDokumen: bagian,
+        penutupDokumen:
+          (parsed.penutupDokumen as string) ||
+          (parsed.penutup as string) ||
+          'Demikian dokumen bukti fisik dan narasi isian ini disusun untuk dipergunakan sebagaimana mestinya dalam proses penilaian akreditasi madrasah.',
         daftarChecklistBukti: Array.isArray(parsed.daftarChecklistBukti)
-          ? parsed.daftarChecklistBukti
-          : ['Salinan dokumen resmi', 'Dokumentasi kegiatan', 'Lembar rekapitulasi'],
-        penandaTanganJabatan: parsed.penandaTanganJabatan || 'Kepala Madrasah',
+          ? (parsed.daftarChecklistBukti as string[])
+          : Array.isArray(parsed.lampiran)
+          ? (parsed.lampiran as string[])
+          : ['Salinan SK/Dokumen resmi', 'Dokumentasi foto kegiatan', 'Lembar rekapitulasi penunjang'],
+        penandaTanganJabatan:
+          (parsed.penandaTanganJabatan as string) ||
+          (parsed.jabatanPenandatangan as string) ||
+          'Kepala Madrasah',
       };
 
       onSaveGeneratedDoc(newDoc);
@@ -273,7 +323,9 @@ export function ButirWorkspace({
       onChangeTab('preview');
     } catch (err: unknown) {
       setImportJsonError(
-        err instanceof Error ? err.message : 'Gagal membaca format JSON. Pastikan Anda menyalin seluruh objek JSON dari ChatGPT/Claude.'
+        err instanceof Error
+          ? err.message
+          : 'Format JSON tidak valid atau gagal dibaca. Pastikan teks yang ditempelkan adalah objek JSON yang sah.'
       );
     }
   };
