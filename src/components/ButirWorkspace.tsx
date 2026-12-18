@@ -242,12 +242,19 @@ export function ButirWorkspace({
     }
 
     try {
-      // Bersihkan markdown code blocks jika pengguna menyalin ```json ... ``` atau ``` ... ```
+      // Bersihkan markdown code blocks dan escape backslashes jika pengguna menyalin dari LLM
       let cleaned = raw
         .replace(/^```json\s*/i, '')
         .replace(/^```\s*/i, '')
         .replace(/\s*```$/i, '')
         .trim();
+
+      // Bersihkan escape backslashes berlebih dari string LLM
+      cleaned = cleaned
+        .replace(/\\"/g, '"')
+        .replace(/\\n/g, '\n')
+        .replace(/\\t/g, '\t')
+        .replace(/\\\\/g, '\\');
 
       // Coba parse sebagai JSON terlebih dahulu
       let parsed: Record<string, unknown> = {};
@@ -274,6 +281,17 @@ export function ButirWorkspace({
         }
       }
 
+      const cleanText = (str: unknown): string => {
+        if (typeof str !== 'string') return '';
+        return str
+          .replace(/<[^>]*>/g, '') // Hapus tag HTML
+          .replace(/\\"/g, '"')
+          .replace(/\\n/g, '\n')
+          .replace(/\\t/g, '\t')
+          .replace(/\\\\/g, '\\')
+          .trim();
+      };
+
       let judul = topikDokumen;
       let narasi = '';
       let bagian: GeneratedEvidencePackage['bagianDokumen'] = [];
@@ -285,37 +303,52 @@ export function ButirWorkspace({
       let jabatan = 'Kepala Madrasah';
 
       if (isJsonValid) {
-        judul =
+        judul = cleanText(
           (parsed.judulDokumen as string) ||
-          (parsed.judul as string) ||
-          (parsed.namaDokumen as string) ||
-          topikDokumen;
+            (parsed.judul as string) ||
+            (parsed.namaDokumen as string) ||
+            topikDokumen
+        );
 
-        narasi =
+        narasi = cleanText(
           (parsed.narasiSispena as string) ||
-          (parsed.narasi as string) ||
-          (parsed.deskripsiSispena as string) ||
-          (parsed.sispena as string) ||
-          '';
+            (parsed.narasi as string) ||
+            (parsed.deskripsiSispena as string) ||
+            (parsed.sispena as string) ||
+            ''
+        );
 
-        bagian =
-          (parsed.bagianDokumen as GeneratedEvidencePackage['bagianDokumen']) ||
-          (parsed.bagian as GeneratedEvidencePackage['bagianDokumen']) ||
-          (parsed.daftarBagian as GeneratedEvidencePackage['bagianDokumen']) ||
+        const rawBagian =
+          (parsed.bagianDokumen as any[]) ||
+          (parsed.bagian as any[]) ||
+          (parsed.daftarBagian as any[]) ||
           [];
 
-        nomor = (parsed.nomorSurat as string) || (parsed.nomor as string) || nomorSuratAwal;
-        tanggal = (parsed.tanggalDokumen as string) || (parsed.tanggal as string) || tanggalDokumen;
-        pembuka = (parsed.pembukaDokumen as string) || (parsed.pembuka as string) || pembuka;
-        penutup = (parsed.penutupDokumen as string) || (parsed.penutup as string) || penutup;
+        bagian = rawBagian.map((b) => ({
+          judulBagian: cleanText(b.judulBagian || b.judul || 'Bagian Dokumen'),
+          isiParagraf: Array.isArray(b.isiParagraf || b.paragraf)
+            ? (b.isiParagraf || b.paragraf).map((p: any) => cleanText(p))
+            : b.isiParagraf || b.paragraf
+            ? [cleanText(b.isiParagraf || b.paragraf)]
+            : [],
+          poin: Array.isArray(b.poin) ? b.poin.map((pt: any) => cleanText(pt)) : undefined,
+          tabel: b.tabel && typeof b.tabel === 'object' ? {
+            kolom: Array.isArray(b.tabel.kolom) ? b.tabel.kolom.map((c: any) => cleanText(c)) : [],
+            baris: Array.isArray(b.tabel.baris) ? b.tabel.baris.map((row: any[]) => Array.isArray(row) ? row.map((cell: any) => cleanText(cell)) : []) : []
+          } : undefined
+        }));
 
-        if (Array.isArray(parsed.daftarChecklistBukti)) {
-          checklist = parsed.daftarChecklistBukti as string[];
-        } else if (Array.isArray(parsed.lampiran)) {
-          checklist = parsed.lampiran as string[];
+        nomor = cleanText((parsed.nomorSurat as string) || (parsed.nomor as string) || nomorSuratAwal);
+        tanggal = cleanText((parsed.tanggalDokumen as string) || (parsed.tanggal as string) || tanggalDokumen);
+        pembuka = cleanText((parsed.pembukaDokumen as string) || (parsed.pembuka as string) || pembuka);
+        penutup = cleanText((parsed.penutupDokumen as string) || (parsed.penutup as string) || penutup);
+
+        const rawChecklist = parsed.daftarChecklistBukti || parsed.lampiran;
+        if (Array.isArray(rawChecklist)) {
+          checklist = rawChecklist.map((item) => cleanText(item)).filter(Boolean);
         }
 
-        jabatan = (parsed.penandaTanganJabatan as string) || (parsed.jabatanPenandatangan as string) || 'Kepala Madrasah';
+        jabatan = cleanText((parsed.penandaTanganJabatan as string) || (parsed.jabatanPenandatangan as string) || 'Kepala Madrasah');
       }
 
       // Jika JSON tidak valid atau bagianDokumen kosong/tidak ada, parse teks mentah dari Claude/ChatGPT agar tetap rapi dan terstruktur
