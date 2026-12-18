@@ -132,6 +132,8 @@ export function ButirWorkspace({
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
   const [promptModalOpen, setPromptModalOpen] = useState<boolean>(false);
   const [generatedPromptJson, setGeneratedPromptJson] = useState<string>('');
+  const [importedJsonInput, setImportedJsonInput] = useState<string>('');
+  const [importJsonError, setImportJsonError] = useState<string | null>(null);
 
   useEffect(() => {
     const preset = butir.dokumenDisarankan[0];
@@ -222,6 +224,57 @@ export function ButirWorkspace({
       setPromptModalOpen(true);
     } catch {
       // Fallback if clipboard API blocked
+    }
+  };
+
+  const handleImportExternalJson = () => {
+    setImportJsonError(null);
+    const raw = importedJsonInput.trim();
+    if (!raw) {
+      setImportJsonError('Tempelkan terlebih dahulu kode/teks JSON dari ChatGPT atau Claude.');
+      return;
+    }
+
+    try {
+      // Bersihkan markdown code blocks jika pengguna menyalin ```json ... ```
+      const cleaned = raw
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      const parsed = JSON.parse(cleaned) as Partial<GeneratedEvidencePackage>;
+      if (!parsed.judulDokumen || !parsed.bagianDokumen || !parsed.narasiSispena) {
+        throw new Error('Struktur JSON tidak lengkap. Pastikan mencakup judulDokumen, bagianDokumen, dan narasiSispena.');
+      }
+
+      const newDoc: GeneratedEvidencePackage = {
+        id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        butirId: butir.id,
+        createdAt: new Date().toISOString(),
+        kategoriDokumen: kategori,
+        judulDokumen: parsed.judulDokumen || topikDokumen,
+        nomorSurat: parsed.nomorSurat || nomorSuratAwal,
+        tanggalDokumen: parsed.tanggalDokumen || tanggalDokumen,
+        narasiSispena: parsed.narasiSispena || '',
+        pembukaDokumen: parsed.pembukaDokumen || '',
+        bagianDokumen: Array.isArray(parsed.bagianDokumen) ? parsed.bagianDokumen : [],
+        penutupDokumen: parsed.penutupDokumen || '',
+        daftarChecklistBukti: Array.isArray(parsed.daftarChecklistBukti)
+          ? parsed.daftarChecklistBukti
+          : ['Salinan dokumen resmi', 'Dokumentasi kegiatan', 'Lembar rekapitulasi'],
+        penandaTanganJabatan: parsed.penandaTanganJabatan || 'Kepala Madrasah',
+      };
+
+      onSaveGeneratedDoc(newDoc);
+      onSelectDocId(newDoc.id);
+      setImportedJsonInput('');
+      setPromptModalOpen(false);
+      onChangeTab('preview');
+    } catch (err: unknown) {
+      setImportJsonError(
+        err instanceof Error ? err.message : 'Gagal membaca format JSON. Pastikan Anda menyalin seluruh objek JSON dari ChatGPT/Claude.'
+      );
     }
   };
 
@@ -761,11 +814,11 @@ export function ButirWorkspace({
               </form>
 
               {promptModalOpen && (
-                <div className="mt-5 p-4 bg-emerald-50/80 border border-emerald-200 rounded-lg space-y-3">
+                <div className="mt-5 p-4 bg-emerald-50/90 border border-emerald-300 rounded-lg space-y-4 shadow-xs">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-950">
                       <Sparkles className="w-4 h-4 text-emerald-700" />
-                      <span>Prompt JSON Berhasil Disalin ke Clipboard!</span>
+                      <span>Salin Prompt &amp; Tempel Hasil AI Eksternal</span>
                     </div>
                     <button
                       type="button"
@@ -775,15 +828,45 @@ export function ButirWorkspace({
                       Tutup
                     </button>
                   </div>
-                  <p className="text-xs text-slate-700 leading-relaxed">
-                    Tempelkan (Paste) prompt JSON ini ke <strong className="text-slate-900">ChatGPT, Claude, atau Gemini Chat</strong>. Setelah mereka memberikan respons JSON, Anda dapat menyimpannya ke arsip atau memasukkannya ke sistem.
-                  </p>
-                  <textarea
-                    rows={5}
-                    readOnly
-                    value={generatedPromptJson}
-                    className="w-full text-xs font-mono bg-white border border-slate-300 rounded p-2 text-slate-800 select-all"
-                  />
+
+                  <div className="space-y-1.5">
+                    <label className="block text-[11px] font-semibold text-slate-700">
+                      1. Salin Prompt JSON untuk dikirim ke ChatGPT, Claude, atau Gemini Chat:
+                    </label>
+                    <textarea
+                      rows={4}
+                      readOnly
+                      value={generatedPromptJson}
+                      className="w-full text-xs font-mono bg-white border border-slate-300 rounded p-2 text-slate-800 select-all"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5 pt-2 border-t border-emerald-200">
+                    <label className="block text-[11px] font-semibold text-slate-700">
+                      2. Tempel (Paste) hasil JSON dari ChatGPT atau Claude di bawah ini:
+                    </label>
+                    {importJsonError && (
+                      <div className="p-2.5 bg-red-50 border border-red-200 rounded text-xs text-red-800">
+                        {importJsonError}
+                      </div>
+                    )}
+                    <textarea
+                      rows={6}
+                      value={importedJsonInput}
+                      onChange={(e) => setImportedJsonInput(e.target.value)}
+                      placeholder='Tempelkan teks JSON lengkap di sini (misalnya {"judulDokumen": "...", "narasiSispena": "...", "bagianDokumen": [...]})...'
+                      className="w-full text-xs font-mono bg-white border border-slate-300 rounded p-2 text-slate-800 focus:outline-none focus:border-emerald-700"
+                    />
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="button"
+                        onClick={handleImportExternalJson}
+                        className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-md transition-colors"
+                      >
+                        Simpan &amp; Tampilkan Dokumen (Pratinjau)
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
