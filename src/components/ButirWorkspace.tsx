@@ -1,11 +1,14 @@
 import {
   AlertCircle,
   Calculator,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
   FilePlus2,
   Loader2,
   Printer,
+  Sparkles,
 } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 import { calculateButir44Metrics, INSTRUMENT_BUTIR } from '../data/instrument2026';
@@ -126,6 +129,9 @@ export function ButirWorkspace({
   const [showAllKomponenCats, setShowAllKomponenCats] = useState<boolean>(false);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
+  const [promptModalOpen, setPromptModalOpen] = useState<boolean>(false);
+  const [generatedPromptJson, setGeneratedPromptJson] = useState<string>('');
 
   useEffect(() => {
     const preset = butir.dokumenDisarankan[0];
@@ -137,11 +143,6 @@ export function ButirWorkspace({
     setErrorMsg(null);
   }, [butir.id, butir.judul, butir.kode, butir.dokumenDisarankan, butir.kategoriTersedia, profile.jenjang]);
 
-  const handleSelectKategori = (nextCat: DocumentCategory) => {
-    setKategori(nextCat);
-    setNomorSuratAwal(getDocCodePrefix(nextCat, butir.id, profile.jenjang));
-  };
-
   const score = computeButirScore(butir, butirAssessments, butir44Data);
   const currentIndex = INSTRUMENT_BUTIR.findIndex((b) => b.id === butir.id);
   const prevButir = currentIndex > 0 ? INSTRUMENT_BUTIR[currentIndex - 1] : null;
@@ -150,6 +151,79 @@ export function ButirWorkspace({
 
   const selectedDoc =
     documentsForButir.find((d) => d.id === activeDocId) ?? documentsForButir[0] ?? null;
+
+  const handleSelectKategori = (nextCat: DocumentCategory) => {
+    setKategori(nextCat);
+    setNomorSuratAwal(getDocCodePrefix(nextCat, butir.id, profile.jenjang));
+  };
+
+  const buildPromptPayload = () => {
+    const butir44Metrics = butir.id === '4.4' ? calculateButir44Metrics(butir44Data) : null;
+    const kriteriaListText = butir.kriteria
+      .map(
+        (k) =>
+          `- [${k.kode}] ${k.judul}: ${k.deskripsi}` +
+          (butirAssessments[k.kode]?.status
+            ? ` (Status EDS: ${butirAssessments[k.kode].status.toUpperCase()})`
+            : '') +
+          (butirAssessments[k.kode]?.catatan
+            ? ` | Catatan Kondisi Madrasah: ${butirAssessments[k.kode].catatan}`
+            : '')
+      )
+      .join('\n');
+
+    const butir44Section =
+      butir.id === '4.4' && butir44Metrics
+        ? `\nDATA KALKULATOR RESMI BUTIR 4.4:\n- Total Murid Sasaran: ${butir44Data.totalMuridPeriode} murid\n- Jumlah Murid Unik dengan Minimal 1 Bukti: ${butir44Data.jumlahMuridUnikDenganBukti} murid\n- Persentase Capaian: ${butir44Metrics.persentase.toFixed(2)}% -> ${butir44Metrics.labelTingkat}\n`
+        : '';
+
+    return {
+      instruksiSistem: `Anda adalah Asisten Ahli Akreditasi Satuan Pendidikan (BAN-PDM) Tahun 2026 khusus jenjang MTs dan MA di bawah Kementerian Agama RI. Tugas Anda menyusun format JSON yang valid berisi dua kunci utama: "narasiSispena" (narasi isian Sispena 2026 sepanjang 3-4 paragraf) dan dokumen administrasi siap cetak bertipe "${kategori}" lengkap dengan "judulDokumen", "nomorSurat", "tanggalDokumen", "pembukaDokumen", "bagianDokumen" (array bab/tabel), "penutupDokumen", "daftarChecklistBukti" (array 4-6 poin), dan "penandaTanganJabatan". Berikan respons HANYA dalam format JSON valid tanpa teks pengantar lain.`,
+      profilMadrasah: {
+        namaMadrasah: profile.namaMadrasah,
+        jenjang: profile.jenjang,
+        status: profile.status,
+        nsm: profile.nsm,
+        npsn: profile.npsn,
+        alamat: `${profile.alamat}, ${profile.kabupatenKota}, ${profile.provinsi}`,
+        kepalaMadrasah: profile.kepalaMadrasah,
+        nipKepala: profile.nipKepala || '-',
+      },
+      instrumenButir: {
+        komponen: `${komponen.kode}: ${komponen.judul}`,
+        kode: butir.kode,
+        judul: butir.judul,
+        ringkasan: butir.ringkasan,
+        kriteria: butir.kriteria.map((k) => ({
+          kode: k.kode,
+          judul: k.judul,
+          deskripsi: k.deskripsi,
+          statusEDS: butirAssessments[k.kode]?.status ?? 'belum',
+          catatanKondisi: butirAssessments[k.kode]?.catatan ?? '',
+        })),
+      },
+      kategoriDokumen: kategori,
+      topikDiminta: topikDokumen.trim() || `${kategori} ${butir.judul}`,
+      nomorSuratReferensi: nomorSuratAwal.trim(),
+      tanggalDokumen: tanggalDokumen.trim(),
+      konteksKhasMadrasah: konteksTambahan.trim() || 'Laksanakan sesuai standar madrasah unggulan berkarakter islami dan berbasis data.',
+      kalkulatorButir44: butir44Section || undefined,
+    };
+  };
+
+  const handleCopyPromptJson = async () => {
+    try {
+      const payload = buildPromptPayload();
+      const promptStr = JSON.stringify(payload, null, 2);
+      setGeneratedPromptJson(promptStr);
+      await navigator.clipboard.writeText(promptStr);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 2500);
+      setPromptModalOpen(true);
+    } catch {
+      // Fallback if clipboard API blocked
+    }
+  };
 
   const handleGenerate = async (e: FormEvent) => {
     e.preventDefault();
@@ -656,7 +730,16 @@ export function ButirWorkspace({
                   />
                 </div>
 
-                <div className="pt-2 flex items-center justify-end gap-3">
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={handleCopyPromptJson}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-md transition-colors whitespace-nowrap"
+                  >
+                    {copiedPrompt ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    <span>{copiedPrompt ? 'Prompt JSON Tersalin!' : 'Salin Prompt JSON (ChatGPT / Claude)'}</span>
+                  </button>
+
                   <button
                     type="submit"
                     disabled={isGenerating}
@@ -677,12 +760,30 @@ export function ButirWorkspace({
                 </div>
               </form>
 
-              {isGenerating && (
-                <div className="mt-6 pt-5 border-t border-slate-100 space-y-2.5 animate-pulse">
-                  <div className="h-3.5 bg-slate-200 rounded w-1/3" />
-                  <div className="h-3 bg-slate-100 rounded w-full" />
-                  <div className="h-3 bg-slate-100 rounded w-5/6" />
-                  <div className="h-3 bg-slate-100 rounded w-4/6" />
+              {promptModalOpen && (
+                <div className="mt-5 p-4 bg-emerald-50/80 border border-emerald-200 rounded-lg space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                      <Sparkles className="w-4 h-4 text-emerald-700" />
+                      <span>Prompt JSON Berhasil Disalin ke Clipboard!</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPromptModalOpen(false)}
+                      className="text-xs text-slate-500 hover:text-slate-800 font-medium"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    Tempelkan (Paste) prompt JSON ini ke <strong className="text-slate-900">ChatGPT, Claude, atau Gemini Chat</strong>. Setelah mereka memberikan respons JSON, Anda dapat menyimpannya ke arsip atau memasukkannya ke sistem.
+                  </p>
+                  <textarea
+                    rows={5}
+                    readOnly
+                    value={generatedPromptJson}
+                    className="w-full text-xs font-mono bg-white border border-slate-300 rounded p-2 text-slate-800 select-all"
+                  />
                 </div>
               )}
             </div>
